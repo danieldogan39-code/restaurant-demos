@@ -1,5 +1,5 @@
-import { Vermittlung } from './signal.js?v=3';
-import { Verbindung, starkerRechner, stufenZurueck } from './verbindung.js?v=3';
+import { Vermittlung } from './signal.js?v=4';
+import { Verbindung, starkerRechner, stufenZurueck } from './verbindung.js?v=4';
 
 const $ = id => document.getElementById(id), $$ = s => [...document.querySelectorAll(s)];
 const HOECHSTENS = 6;

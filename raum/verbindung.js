@@ -16,6 +16,8 @@ const startRate = () => { let l = 0; try { l = Number(localStorage.getItem(SPEIC
    Entscheidend ist x-google-max-bitrate: Erst damit misst Chrome die Leitung sofort bis zur Obergrenze aus. Ohne den Wert tastet es
    sich über 20 Sekunden hoch (auf einem M4 Pro gemessen: 5 statt 40 Mbit/s nach zwei Sekunden). */
 export function aufbessern(sdp, start) {
+  // Gehört an Ton UND Bild: Alle Spuren teilen sich eine Leitung, und eine Tonspur ohne die Angabe setzt die der Bildspur zurück
+  const rate = start ? { 'x-google-start-bitrate': start, 'x-google-max-bitrate': 100000 } : {};
   return sdp.split(/(?=^m=)/m).map(teil => {
     const setzen = (pt, werte) => {
       const re = new RegExp(`^a=fmtp:${pt} (.*)$`, 'm'), z = teil.match(re);
@@ -25,9 +27,9 @@ export function aufbessern(sdp, start) {
     };
     if (teil.startsWith('m=audio')) {
       const o = teil.match(/^a=rtpmap:(\d+) opus\/48000/mi);
-      if (o) setzen(o[1], { minptime: 10, useinbandfec: 1, stereo: 1, 'sprop-stereo': 1, maxaveragebitrate: 510000 });
+      if (o) setzen(o[1], { minptime: 10, useinbandfec: 1, stereo: 1, 'sprop-stereo': 1, maxaveragebitrate: 510000, ...rate });
     } else if (start && teil.startsWith('m=video')) {
-      for (const [, pt] of teil.matchAll(/^a=rtpmap:(\d+) (?:VP8|VP9|H264|AV1)\/90000/gmi)) setzen(pt, { 'x-google-start-bitrate': start, 'x-google-max-bitrate': 100000 });
+      for (const [, pt] of teil.matchAll(/^a=rtpmap:(\d+) (?:VP8|VP9|H264|AV1)\/90000/gmi)) setzen(pt, rate);
     }
     return teil;
   }).join('');
