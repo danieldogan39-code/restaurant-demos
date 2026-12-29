@@ -176,3 +176,27 @@ legend { padding: 0; margin-bottom: 8px; }
 }
 .werte { max-width: calc(100% - 20px); }
 .kachel:not(.gross) .werte { font-size: .72rem; line-height: 1.35; }
+
+/* ---------- Mikrofon-Test ---------- */
+.miktest { display: grid; gap: 8px; margin-top: -6px; }
+.miktest-zeile { display: flex; align-items: center; gap: 14px; }
+.miktest .pegel { flex: 1; width: auto; height: 8px; margin: 0; border-radius: 4px; background: var(--panel-2); }
+.miktest .laeuft { background: var(--text); color: var(--bg); border-color: var(--text); }
+.miktest p { font-size: .92rem; line-height: 1.45; }
+.miktest p:empty { display: none; }
+.miktest .gut { color: #7FDDB0; } .miktest .mittel { color: var(--warn); } .miktest .schlecht { color: #FF9C9C; }
+.aussteuerung { position: absolute; left: 50%; top: 33px; width: 26px; height: 3px; margin-left: -13px; border-radius: 2px; background: var(--ok); transform: scaleX(0); transition: transform .12s linear; }
+[aria-pressed="false"] .aussteuerung { display: none; }
+#sperre { display: grid; gap: 12px; padding: 20px; border-radius: 16px; background: var(--panel); border: 1px solid var(--warn); }
+#sperre h2 { font-size: 1.2rem; }
+#sperre .haupt { width: auto; min-height: 46px; margin: 0; font-size: 1rem; }
+@media (max-width: 860px) { .aussteuerung { top: 40px; } }
+@media (hover: hover) { .miktest .laeuft:hover { background: #fff; } }
+/* Offene Seitenleiste: Steuerung rückt in die freie Fläche, damit nichts verdeckt ist */
+#leiste { transition: left .45s var(--ease); }
+@media (min-width: 861px) { .mit-seite #leiste { left: calc((100% - var(--seite) - 10px) / 2); } }
+@media (min-width: 861px) and (max-width: 1060px) {
+  .mit-seite .taste { min-width: 0; width: 52px; height: 50px; padding: 0; align-content: center; }
+  .mit-seite .taste span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .mit-seite .aussteuerung { top: 40px; }
+}

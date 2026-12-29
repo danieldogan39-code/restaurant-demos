@@ -14,7 +14,7 @@
 <link rel="apple-touch-icon" href="icon-512.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preload" href="outfit.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="raum.css?v=1">
+<link rel="stylesheet" href="raum.css?v=2">
 </head>
 <body data-ansicht="vorraum">
 
@@ -31,10 +31,19 @@
       </div>
     </section>
     <form id="beitritt" autocomplete="off">
+      <div id="sperre" role="alert" hidden>
+        <h2>Dieses Fenster sperrt Mikrofon und Kamera</h2>
+        <p>Öffne den Raum in Chrome. Kopier den Link und füg ihn dort oben in die Adresszeile ein.</p>
+        <div class="link-feld"><input id="linkSperre" readonly aria-label="Link zum Raum"><button type="button" class="haupt" data-tun="link">Link kopieren</button></div>
+      </div>
       <h1>Dein Raum ist bereit</h1>
       <p class="unter" id="vHinweis">Reden, Video und Bildschirm teilen, direkt von Rechner zu Rechner.</p>
       <label class="feld"><span>Dein Name</span><input id="name" type="text" maxlength="40" required placeholder="So sehen dich die anderen" autocomplete="name"></label>
       <label class="feld"><span>Mikrofon</span><select data-geraet="audioinput"></select></label>
+      <div class="miktest" data-miktest>
+        <div class="miktest-zeile"><button type="button" class="neben"><svg><use href="#i-mikro"/></svg><span>Mikrofon testen</span></button><div class="pegel" aria-hidden="true"><i></i></div></div>
+        <p role="status"></p>
+      </div>
       <label class="feld"><span>Kamera</span><select data-geraet="videoinput"></select></label>
       <button class="haupt" type="submit" id="rein">Raum betreten</button>
       <div class="link-zeile">
@@ -56,7 +65,7 @@
   <div id="meldungen" role="status" aria-live="polite"></div>
 
   <nav id="leiste" aria-label="Steuerung">
-    <button type="button" class="taste" id="bMikro" aria-pressed="true" title="Taste M"><svg><use href="#i-mikro"/></svg><span>Mikrofon</span></button>
+    <button type="button" class="taste" id="bMikro" aria-pressed="true" title="Taste M"><svg><use href="#i-mikro"/></svg><span>Mikrofon</span><i class="aussteuerung" aria-hidden="true"></i></button>
     <button type="button" class="taste" id="bKamera" aria-pressed="true" title="Taste V"><svg><use href="#i-kamera"/></svg><span>Kamera</span></button>
     <button type="button" class="taste" id="bSchirm" aria-pressed="false" title="Taste S"><svg><use href="#i-schirm"/></svg><span>Bildschirm</span></button>
     <button type="button" class="taste" id="bChat" aria-expanded="false" title="Taste C"><svg><use href="#i-chat"/></svg><span>Chat</span><b id="neu" hidden></b></button>
@@ -85,6 +94,10 @@
         </div></fieldset>
       <label class="feld"><span>Kameraqualität</span><select id="wKamera"><option value="720">HD, spart Leitung</option><option value="1080">Full HD</option><option value="2160">4K, wenn die Kamera es kann</option></select></label>
       <label class="feld"><span>Mikrofon</span><select data-geraet="audioinput"></select></label>
+      <div class="miktest" data-miktest>
+        <div class="miktest-zeile"><button type="button" class="neben"><svg><use href="#i-mikro"/></svg><span>Mikrofon testen</span></button><div class="pegel" aria-hidden="true"><i></i></div></div>
+        <p role="status"></p>
+      </div>
       <label class="feld"><span>Kamera</span><select data-geraet="videoinput"></select></label>
       <label class="feld" id="fLaut"><span>Lautsprecher</span><select data-geraet="audiooutput"></select></label>
       <label class="schalter"><input type="checkbox" id="wOriginal"><i></i><span><b>Originalton</b>Mikrofon ohne Filter, nur mit Kopfhörern</span></label>
@@ -111,6 +124,6 @@
   <symbol id="i-gross" viewBox="0 0 24 24"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></symbol>
   <symbol id="i-lupe" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5M11 8.5v5M8.5 11h5"/></symbol>
 </defs></svg>
-<script type="module" src="raum.js?v=1"></script>
+<script type="module" src="raum.js?v=2"></script>
 </body>
 </html>

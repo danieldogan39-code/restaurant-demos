@@ -1,5 +1,5 @@
-import { Vermittlung } from './signal.js?v=1';
-import { Verbindung } from './verbindung.js?v=1';
+import { Vermittlung } from './signal.js?v=2';
+import { Verbindung } from './verbindung.js?v=2';
 
 const $ = id => document.getElementById(id), $$ = s => [...document.querySelectorAll(s)];
 const HOECHSTENS = 6;
@@ -49,34 +49,50 @@ const bildWunsch = () => {
   const h = Number(S.kameraQ);
   return { ...(S.geraet.videoinput ? { deviceId: { ideal: S.geraet.videoinput } } : { facingMode: 'user' }), width: { ideal: h * 16 / 9 }, height: { ideal: h }, frameRate: { ideal: 30 } };
 };
-const FEHLER = {
-  NotAllowedError: w => `${w} ist im Browser gesperrt. Klick links neben der Adresse auf das Symbol und erlaube den Zugriff.`,
-  NotFoundError: w => `${w} wurde nicht gefunden. Prüf, ob das Gerät angeschlossen ist.`,
-  NotReadableError: w => `${w} wird gerade von einem anderen Programm benutzt. Schließ es und versuch es noch einmal.`,
-};
-const fehlerText = (e, was) => (FEHLER[e.name] || (w => `${w} lässt sich nicht starten (${e.name}).`))(was);
+/* In-App-Fenster (Claude, Instagram, Facebook …) geben Mikrofon und Kamera oft grundsätzlich nicht frei */
+const IN_APP = /\bClaude\/|Electron\/|FBAN|FBAV|Instagram|; wv\)/.test(navigator.userAgent);
+const MAC = /Mac OS X/.test(navigator.userAgent) && !navigator.maxTouchPoints;
+function fehlerText(e, was, mehrere) {
+  const ist = mehrere ? 'sind' : 'ist', sie = mehrere ? 'sie' : 'den Zugriff';
+  if (e.name === 'NotAllowedError' && /system/i.test(e.message)) return MAC
+    ? `Dein Mac sperrt den Zugriff (${was}). Öffne Systemeinstellungen, Datenschutz & Sicherheit, schalte dort deinen Browser ein und starte ihn neu.`
+    : `Dein Betriebssystem sperrt den Zugriff (${was}). Erlaube ihn in den Datenschutz-Einstellungen und starte den Browser neu.`;
+  if (e.name === 'NotAllowedError') return `${was} ${ist} im Browser gesperrt. Klick links neben der Adresse auf das Symbol und erlaube ${sie}.`;
+  if (e.name === 'NotFoundError') return `${was} ${mehrere ? 'wurden' : 'wurde'} nicht gefunden. Prüf, ob alles angeschlossen ist.`;
+  if (e.name === 'NotReadableError') return `${was} ${mehrere ? 'werden' : 'wird'} gerade von einem anderen Programm benutzt. Schließ es und versuch es noch einmal.`;
+  return `${was} ${mehrere ? 'lassen' : 'lässt'} sich nicht starten (${e.name}).`;
+}
+const fehler = { mikro: null, kamera: null };
+function fehlerZeigen(art) {
+  const { mikro: m, kamera: k } = fehler;
+  $('sperre').hidden = !(IN_APP && [m, k].some(e => e?.name === 'NotAllowedError'));
+  if (S.drin) { if (art && fehler[art]) melden(fehlerText(fehler[art], art === 'mikro' ? 'Mikrofon' : 'Kamera'), 8000); return; }
+  const h = $('vHinweis');
+  if (!m && !k) { if (h.classList.contains('achtung')) { h.classList.remove('achtung'); h.textContent = 'Alles bereit.'; } return; }
+  h.hidden = !$('sperre').hidden; h.classList.add('achtung');
+  h.textContent = m && k && m.name === k.name ? fehlerText(m, 'Mikrofon und Kamera', true) : [m && fehlerText(m, 'Mikrofon'), k && fehlerText(k, 'Kamera')].filter(Boolean).join(' ');
+}
 
 const holZaehler = { mikro: 0, kamera: 0 };
 function uebernehmen(art, t) {
   const was = art === 'mikro' ? 'Mikrofon' : 'Kamera';
-  S[art]?.stop(); S[art] = t;
+  S[art]?.stop(); S[art] = t; fehler[art] = null; fehlerZeigen();
   t.contentHint = art === 'mikro' ? (S.original ? 'music' : 'speech') : 'motion';
   if (art === 'mikro') { t.enabled = S.mikroAn; pegelAnschliessen(); }
   t.onended = () => { if (S[art] === t) { S[art] = null; if (art === 'kamera') S.kameraAn = false; else S.mikroAn = false; melden(`${was} wurde getrennt.`); verteilen(); } };
 }
 async function geraetHolen(art) {
-  const was = art === 'mikro' ? 'Mikrofon' : 'Kamera', nr = ++holZaehler[art];
-  if (!navigator.mediaDevices?.getUserMedia) { hinweis('Dieser Browser kann keine Anrufe. Nimm Chrome, Edge, Firefox oder Safari in aktueller Version.'); return false; }
+  const nr = ++holZaehler[art];
+  if (!navigator.mediaDevices?.getUserMedia) { fehler[art] = { name: 'Browser zu alt, nimm ein aktuelles Chrome' }; fehlerZeigen(art); return false; }
   // Erst freigeben: Ein noch offenes Gerät behält sonst seine alte, niedrigere Auflösung
   S[art]?.stop(); S[art] = null;
   try {
     const t = (await navigator.mediaDevices.getUserMedia(art === 'mikro' ? { audio: tonWunsch() } : { video: bildWunsch() })).getTracks()[0];
     if (nr !== holZaehler[art]) { t.stop(); return false; }
     uebernehmen(art, t); return true;
-  } catch (e) { if (nr === holZaehler[art]) hinweis(fehlerText(e, was)); return false; }
+  } catch (e) { if (nr === holZaehler[art]) { fehler[art] = e; fehlerZeigen(art); } return false; }
   finally { listenFuellen(); }
 }
-function hinweis(t) { if (S.drin) melden(t, 7000); else { $('vHinweis').textContent = t; $('vHinweis').classList.add('achtung'); } }
 async function mikroSchalten(an = !S.mikroAn) {
   S.mikroAn = an; merken('mikroAn', an);
   if (an && !S.mikro && !(await geraetHolen('mikro'))) S.mikroAn = false;
@@ -86,7 +102,7 @@ async function mikroSchalten(an = !S.mikroAn) {
 async function kameraSchalten(an = !S.kameraAn) {
   S.kameraAn = an; merken('kameraAn', an);
   if (an) { zeichnen(); if (!(await geraetHolen('kamera')) && !S.kamera) S.kameraAn = false; if (!S.kameraAn && S.kamera) { S.kamera.stop(); S.kamera = null; } }
-  else { holZaehler.kamera++; S.kamera?.stop(); S.kamera = null; }
+  else { holZaehler.kamera++; S.kamera?.stop(); S.kamera = null; fehler.kamera = null; fehlerZeigen(); }
   verteilen();
 }
 const LEER = { audioinput: 'Standard-Mikrofon', videoinput: 'Standard-Kamera', audiooutput: 'Standard-Lautsprecher' };
@@ -101,6 +117,7 @@ async function listenFuellen() {
   $('fLaut').hidden = !('setSinkId' in HTMLMediaElement.prototype);
 }
 $$('select[data-geraet]').forEach(s => s.onchange = async () => {
+  test?.ende(true);
   const art = s.dataset.geraet; S.geraet = { ...S.geraet, [art]: s.value }; merken('geraet', S.geraet);
   if (art === 'audiooutput') { leute.forEach(lautsprecher); listenFuellen(); return; }
   if (art === 'audioinput' ? S.mikroAn : S.kameraAn) await geraetHolen(art === 'audioinput' ? 'mikro' : 'kamera');
@@ -114,7 +131,57 @@ let ac, analyse, puffer;
 function pegelAnschliessen() {
   try { ac ||= new AudioContext(); analyse?.quelle.disconnect(); const a = ac.createAnalyser(); a.fftSize = 512; a.quelle = ac.createMediaStreamSource(new MediaStream([S.mikro])); a.quelle.connect(a); analyse = a; puffer = new Float32Array(512); } catch {}
 }
-const eigenerPegel = () => { if (!analyse || !S.mikroAn || !S.mikro) return 0; analyse.getFloatTimeDomainData(puffer); let s = 0; for (const x of puffer) s += x * x; return Math.sqrt(s / puffer.length); };
+function lesen(a, p) { a.getFloatTimeDomainData(p); let s = 0, spitze = 0; for (const x of p) { s += x * x; spitze = Math.max(spitze, Math.abs(x)); } return { rms: Math.sqrt(s / p.length), spitze }; }
+const eigenerPegel = () => analyse && S.mikroAn && S.mikro ? lesen(analyse, puffer).rms : 0;
+const anzeige = rms => Math.max(0, Math.min(1, (20 * Math.log10(rms + 1e-7) + 58) / 48)); // -58 dB leer, -10 dB voll
+addEventListener('pointerdown', () => ac?.state === 'suspended' && ac.resume());
+
+/* ---------- Mikrofon testen: 5 Sekunden aufnehmen, bewerten, vorspielen ---------- */
+const TEST_SEK = 5;
+let test = null;
+function testBauen(kasten) {
+  const knopf = kasten.querySelector('button'), schrift = knopf.querySelector('span'), balken = kasten.querySelector('.pegel i'), text = kasten.querySelector('p');
+  const sagen = (t, art = '') => { text.textContent = t; text.className = art; };
+  knopf.onclick = async () => {
+    if (test) return test.ende(true);
+    const T = test = { stopp: false }; const uhren = []; let spur, ton, url, war = null;
+    T.ende = ab => { if (T.zu) return; T.zu = true; T.stopp = ab; uhren.forEach(clearInterval); T.knoten?.disconnect(); try { T.rec?.state === 'recording' && T.rec.stop(); } catch {}
+      spur?.stop(); ton?.pause(); T.fertig?.(); if (url) URL.revokeObjectURL(url); if (war !== null && S.mikro) S.mikro.enabled = S.mikroAn;
+      balken.style.transform = 'scaleX(0)'; schrift.textContent = 'Noch einmal testen'; knopf.classList.remove('laeuft'); if (test === T) test = null; if (ab) sagen('Test abgebrochen.'); };
+    knopf.classList.add('laeuft'); schrift.textContent = 'Abbrechen'; sagen('Mikrofon wird geöffnet');
+    try {
+      if (S.mikro) { spur = S.mikro.clone(); spur.enabled = true; } else { spur = (await navigator.mediaDevices.getUserMedia({ audio: tonWunsch() })).getTracks()[0]; fehler.mikro = null; fehlerZeigen(); listenFuellen(); }
+    } catch (e) { fehler.mikro = e; fehlerZeigen(); T.ende(false); sagen(IN_APP && e.name === 'NotAllowedError' ? 'Dieses Fenster gibt das Mikrofon nicht frei. Öffne den Raum in Chrome.' : fehlerText(e, 'Mikrofon'), 'schlecht'); return; }
+    if (T.zu) return spur.stop();
+    // Während des Tests hören die anderen nichts
+    if (S.drin && S.mikro) { war = S.mikro.enabled; S.mikro.enabled = false; }
+    ac ||= new AudioContext(); await ac.resume().catch(() => {});
+    const strom = new MediaStream([spur]), an = ac.createAnalyser(), p = new Float32Array(1024); an.fftSize = 1024;
+    T.knoten = ac.createMediaStreamSource(strom); T.knoten.connect(an);
+    const teile = [], rec = T.rec = new MediaRecorder(strom, { audioBitsPerSecond: 192000 }); rec.ondataavailable = e => e.data.size && teile.push(e.data);
+    let laut = 0, voll = 0, mess = 0, von = Date.now();
+    uhren.push(setInterval(() => {
+      const { rms, spitze } = lesen(an, p); laut = Math.max(laut, rms); mess++; if (spitze > .985) voll++;
+      balken.style.transform = `scaleX(${anzeige(rms)})`;
+      const rest = Math.ceil(TEST_SEK - (Date.now() - von) / 1000); if (rest > 0) sagen(`Sprich jetzt ganz normal, noch ${rest} s`);
+    }, 60));
+    rec.start(); await new Promise(r => { T.fertig = r; uhren.push(setTimeout(r, TEST_SEK * 1000)); });
+    if (T.zu) return;
+    const name = spur.label.replace(/^(Default|Standard) - /, '').replace(/ \([0-9a-f]{4}:[0-9a-f]{4}\)$/, '') || 'Mikrofon';
+    await new Promise(r => { rec.onstop = r; rec.stop(); }); uhren.splice(0).forEach(clearInterval);
+    if (T.zu) return;
+    if (laut < .0008) { T.ende(false); return sagen(`Von „${name}“ kommt kein Ton. Wähl oben ein anderes Mikrofon oder prüf, ob es am Gerät stumm geschaltet ist.`, 'schlecht'); }
+    const [urteil, art] = laut < .012 ? [`„${name}“ ist sehr leise. Geh näher ran oder dreh den Eingangspegel in den Systemeinstellungen hoch.`, 'mittel']
+      : voll / mess > .04 ? [`„${name}“ übersteuert. Geh etwas weiter weg oder dreh den Eingangspegel runter.`, 'mittel'] : [`„${name}“ funktioniert.`, 'gut'];
+    balken.style.transform = 'scaleX(0)'; schrift.textContent = 'Stoppen'; sagen(`${urteil} So hören dich die anderen:`, art);
+    ton = new Audio(url = URL.createObjectURL(new Blob(teile, { type: rec.mimeType })));
+    await ton.setSinkId?.(S.geraet.audiooutput || '').catch(() => {});
+    const r = await new Promise(r => { T.fertig = () => r('ab'); ton.onended = () => r('ok'); ton.onerror = () => r('fehler'); ton.play().catch(() => r('fehler')); });
+    if (T.zu) return sagen(urteil, art);
+    T.ende(false); sagen(r === 'fehler' ? `${urteil} Die Aufnahme ließ sich nicht abspielen.` : `${urteil} Hast du dich nicht gehört, prüf Lautsprecher und Lautstärke.`, art);
+  };
+}
+$$('[data-miktest]').forEach(testBauen);
 
 /* ---------- Bildschirm teilen ---------- */
 async function schirmStarten() {
@@ -214,6 +281,7 @@ const PLATZ = (() => { try { const alt = performance.getEntriesByType('navigatio
 /* ---------- Betreten und verlassen ---------- */
 let uhren = [];
 async function betreten() {
+  test?.ende(true);
   S.drin = true; document.body.dataset.ansicht = 'raum'; $('vorraum').hidden = true; $('raum').hidden = false;
   ac?.resume?.();
   vermittlung = new Vermittlung(geheimnis, ICH, nachricht, ok => { if (ok) hallo(); else if (S.drin) setTimeout(() => S.drin && !vermittlung?.bereit && melden('Kein Netz. Ich verbinde neu, sobald es wieder da ist.'), 3000); });
@@ -238,12 +306,13 @@ async function betreten() {
 const hallo = () => vermittlung?.senden(null, 'hallo', { stand: stand(), platz: PLATZ });
 function verlassen() {
   if (!S.drin) return;
+  test?.ende(true);
   vermittlung?.senden(null, 'tschuess'); vermittlung?.schliessen(); vermittlung = null;
   uhren.forEach(clearInterval); uhren = [];
   [...leute.keys()].forEach(id => personWeg(id, true)); schirmWeg();
   S.drin = false; fokus = null; fokusWahl = false; seite(null);
   document.body.dataset.ansicht = 'vorraum'; $('raum').hidden = true; $('vorraum').hidden = false;
-  $('beitritt').querySelector('h1').textContent = 'Du bist raus'; $('vHinweis').textContent = 'Der Link bleibt gültig, ihr könnt jederzeit wieder rein.'; $('vHinweis').classList.remove('achtung'); $('rein').textContent = 'Wieder betreten';
+  $('beitritt').querySelector('h1').textContent = 'Du bist raus'; $('vHinweis').textContent = 'Der Link bleibt gültig, ihr könnt jederzeit wieder rein.'; $('vHinweis').classList.remove('achtung'); $('vHinweis').hidden = false; $('rein').textContent = 'Wieder betreten';
   wachE?.release?.().catch(() => {}); zeichnen();
 }
 addEventListener('pagehide', () => { if (S.drin) { leute.forEach(p => p.v.sagen({ t: 'tschuess' })); vermittlung?.senden(null, 'tschuess'); } });
@@ -369,7 +438,14 @@ function anordnen(liste, allein) {
 new ResizeObserver(() => S.drin && zeichnen()).observe($('buehne'));
 
 function sprecher() {
-  eigene.kamera?.classList.toggle('spricht', eigenerPegel() > .03);
+  const ich = eigenerPegel(), t = S.mikro;
+  eigene.kamera?.classList.toggle('spricht', ich > .03 && !test);
+  document.querySelector('.aussteuerung').style.transform = `scaleX(${test ? 0 : anzeige(ich)})`;
+  // Ein echtes Mikrofon rauscht immer ein wenig. Kam seit dem Öffnen noch gar nichts, ist es am Gerät oder im System stumm
+  if (t && S.mikroAn && !test && ac?.state === 'running') {
+    if (ich > 1e-5) t.hatTon = true;
+    else if (!t.hatTon && !t.gewarnt && Date.now() - (t.seit ||= Date.now()) > 12000) { t.gewarnt = true; melden('Von deinem Mikrofon kommt kein Ton. Teste es in den Einstellungen.', 8000); }
+  }
   leute.forEach(p => { const jetzt = p.v.steht && p.stand.mikro && p.v.lautstaerke() > .03; if (jetzt) p.sprach = Date.now(); p.kacheln.kamera?.classList.toggle('spricht', Date.now() - (p.sprach || 0) < 350); });
 }
 const zahl = n => n.toLocaleString('de-DE', { maximumFractionDigits: 1 });
@@ -466,12 +542,12 @@ $$('[data-zu]').forEach(b => b.onclick = () => { seite(null); $(b.dataset.zu ===
 $('bRaus').onclick = verlassen;
 $$('[data-tun="link"]').forEach(b => b.onclick = async () => {
   const s = b.querySelector('span') || b, alt = s.dataset.alt ||= s.textContent;
-  try { await navigator.clipboard.writeText(link()); } catch { const i = $('linkText'); if (i.offsetParent) i.select(); else return void prompt('Link zum Kopieren', link()); }
+  try { await navigator.clipboard.writeText(link()); } catch { const i = [$('linkText'), $('linkSperre')].find(x => x.offsetParent); if (i) { i.select(); if (!document.execCommand('copy')) return melden('Der Link ist markiert, kopier ihn mit Strg oder Cmd und C.'); } else return void prompt('Link zum Kopieren', link()); }
   s.textContent = 'Kopiert'; clearTimeout(s.uhr); s.uhr = setTimeout(() => s.textContent = alt, 1800);
 });
 $('neuerRaum').onclick = () => { geheimnis = neuesGeheimnis(); history.replaceState(null, '', '#' + geheimnis); merken('letzter', geheimnis); linkSetzen(); $('vHinweis').classList.remove('achtung'); $('vHinweis').textContent = 'Neuer Raum mit neuem Link. Der alte Link führt nicht mehr zu dir.'; };
 function linkSetzen() {
-  $('linkText').value = link(); const t = `Komm in meinen Raum: ${link()}`;
+  $('linkText').value = $('linkSperre').value = link(); const t = `Komm in meinen Raum: ${link()}`;
   $('perWhatsapp').href = 'https://wa.me/?text=' + encodeURIComponent(t); $('perMail').href = 'mailto:?subject=' + encodeURIComponent('Medialyte Raum') + '&body=' + encodeURIComponent(t);
 }
 $('beitritt').onsubmit = e => { e.preventDefault(); S.name = $('name').value.trim(); if (!S.name) return $('name').focus(); merken('name', S.name); betreten(); };
@@ -494,7 +570,7 @@ document.querySelector(`input[name="modus"][value="${S.modus}"]`).checked = true
 if (!navigator.mediaDevices?.getDisplayMedia) $('bSchirm').hidden = true;
 if (eingeladen) $('beitritt').querySelector('h1').textContent = 'Du bist eingeladen';
 linkSetzen(); listenFuellen(); zeichnen();
-setInterval(() => { if (!S.drin) $('vPegel').style.transform = `scaleX(${Math.min(1, eigenerPegel() * 6)})`; }, 90);
+setInterval(() => { if (!S.drin) $('vPegel').style.transform = `scaleX(${anzeige(eigenerPegel())})`; }, 90);
 (async () => {
   // Beides zusammen anfragen, damit der Browser nur einmal nachfragt
   let beides = false;
@@ -511,4 +587,6 @@ setInterval(() => { if (!S.drin) $('vPegel').style.transform = `scaleX(${Math.mi
   if (!beides) { if (S.mikroAn && !(await geraetHolen('mikro'))) S.mikroAn = false; if (S.kameraAn && !(await geraetHolen('kamera'))) S.kameraAn = false; }
   verteilen();
 })();
+for (const [name, art, schalten] of [['microphone', 'mikro', mikroSchalten], ['camera', 'kamera', kameraSchalten]])
+  navigator.permissions?.query({ name }).then(p => p.onchange = () => { if (p.state === 'granted' && fehler[art]) schalten(true); }).catch(() => {});
 if (location.hostname === 'localhost') window.__raum = { S, leute }; // nur für Tests am eigenen Rechner
