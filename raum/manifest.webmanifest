@@ -1,0 +1,2 @@
+{ "name": "Medialyte Raum", "short_name": "Raum", "description": "Reden, Video und Bildschirm teilen", "lang": "de", "start_url": "./", "scope": "./", "display": "standalone",
+  "background_color": "#0A1220", "theme_color": "#0A1220", "icons": [{ "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }] }

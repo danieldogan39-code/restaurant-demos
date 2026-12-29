@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#0A1220">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' wss://bddogrluopqgeqvqzqmy.supabase.co wss://broker.emqx.io:8084 wss://broker.hivemq.com:8884; img-src 'self' data: blob:; media-src 'self' blob: mediastream:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Medialyte Raum</title>
+<meta property="og:title" content="Medialyte Raum">
+<meta property="og:description" content="Link öffnen und direkt reden, Video und Bildschirm teilen.">
+<link rel="icon" href="mono.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-512.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preload" href="outfit.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="raum.css?v=1">
+</head>
+<body data-ansicht="vorraum">
+
+<main id="vorraum">
+  <img class="marke" src="wordmark.svg" alt="Medialyte" width="150" height="29">
+  <div class="vorraum-innen">
+    <section class="vorschau" aria-label="Deine Kamera">
+      <video id="vVideo" autoplay muted playsinline></video>
+      <p class="vorschau-leer" id="vLeer">Kamera wird gestartet</p>
+      <div class="vorschau-fuss">
+        <button type="button" class="rund" id="vMikro" aria-pressed="true"><svg><use href="#i-mikro"/></svg><span class="sr">Mikrofon</span></button>
+        <button type="button" class="rund" id="vKamera" aria-pressed="true"><svg><use href="#i-kamera"/></svg><span class="sr">Kamera</span></button>
+        <div class="pegel" aria-hidden="true"><i id="vPegel"></i></div>
+      </div>
+    </section>
+    <form id="beitritt" autocomplete="off">
+      <h1>Dein Raum ist bereit</h1>
+      <p class="unter" id="vHinweis">Reden, Video und Bildschirm teilen, direkt von Rechner zu Rechner.</p>
+      <label class="feld"><span>Dein Name</span><input id="name" type="text" maxlength="40" required placeholder="So sehen dich die anderen" autocomplete="name"></label>
+      <label class="feld"><span>Mikrofon</span><select data-geraet="audioinput"></select></label>
+      <label class="feld"><span>Kamera</span><select data-geraet="videoinput"></select></label>
+      <button class="haupt" type="submit" id="rein">Raum betreten</button>
+      <div class="link-zeile">
+        <button type="button" class="neben" data-tun="link"><svg><use href="#i-link"/></svg><span>Link kopieren</span></button>
+        <button type="button" class="neben" id="neuerRaum"><svg><use href="#i-plus"/></svg><span>Neuer Raum</span></button>
+      </div>
+    </form>
+  </div>
+</main>
+
+<main id="raum" hidden>
+  <div id="buehne"></div>
+  <section id="allein" hidden>
+    <h2>Noch niemand da</h2>
+    <p>Schick deinem Kollegen den Link. Er öffnet ihn im Browser und ist drin, ohne Konto und ohne Installation.</p>
+    <div class="link-feld"><input id="linkText" readonly aria-label="Link zum Raum"><button type="button" class="haupt" data-tun="link">Link kopieren</button></div>
+    <div class="link-zeile"><a class="neben" id="perWhatsapp" target="_blank" rel="noopener noreferrer">Per WhatsApp schicken</a><a class="neben" id="perMail">Per E-Mail schicken</a></div>
+  </section>
+  <div id="meldungen" role="status" aria-live="polite"></div>
+
+  <nav id="leiste" aria-label="Steuerung">
+    <button type="button" class="taste" id="bMikro" aria-pressed="true" title="Taste M"><svg><use href="#i-mikro"/></svg><span>Mikrofon</span></button>
+    <button type="button" class="taste" id="bKamera" aria-pressed="true" title="Taste V"><svg><use href="#i-kamera"/></svg><span>Kamera</span></button>
+    <button type="button" class="taste" id="bSchirm" aria-pressed="false" title="Taste S"><svg><use href="#i-schirm"/></svg><span>Bildschirm</span></button>
+    <button type="button" class="taste" id="bChat" aria-expanded="false" title="Taste C"><svg><use href="#i-chat"/></svg><span>Chat</span><b id="neu" hidden></b></button>
+    <button type="button" class="taste" id="bMehr" aria-expanded="false"><svg><use href="#i-regler"/></svg><span>Einstellungen</span></button>
+    <button type="button" class="taste" data-tun="link"><svg><use href="#i-link"/></svg><span>Einladen</span></button>
+    <button type="button" class="taste raus" id="bRaus"><svg><use href="#i-raus"/></svg><span>Verlassen</span></button>
+  </nav>
+
+  <aside id="chat" class="seite" aria-label="Chat" inert>
+    <header><h2>Chat</h2><button type="button" class="zu" data-zu="chat" aria-label="Chat schließen"><svg><use href="#i-zu"/></svg></button></header>
+    <div id="verlauf"><p class="leer">Nachrichten und Dateien gehen direkt an die Leute im Raum. Nach dem Verlassen sind sie weg.</p></div>
+    <form id="schreiben">
+      <label class="rund klein" title="Datei schicken"><svg><use href="#i-klammer"/></svg><span class="sr">Datei schicken</span><input type="file" id="datei" multiple></label>
+      <input id="text" type="text" placeholder="Nachricht" autocomplete="off" maxlength="4000" aria-label="Nachricht">
+      <button class="rund klein voll" aria-label="Senden"><svg><use href="#i-senden"/></svg></button>
+    </form>
+  </aside>
+
+  <aside id="mehr" class="seite" aria-label="Einstellungen" inert>
+    <header><h2>Einstellungen</h2><button type="button" class="zu" data-zu="mehr" aria-label="Einstellungen schließen"><svg><use href="#i-zu"/></svg></button></header>
+    <div class="regler">
+      <fieldset><legend>Bildschirm teilen</legend>
+        <div class="wahl" id="wModus">
+          <label><input type="radio" name="modus" value="scharf"><span><b>Scharf</b>Text, Code und Design in voller Auflösung</span></label>
+          <label><input type="radio" name="modus" value="fluessig"><span><b>Flüssig</b>Videos und Animationen mit bis zu 60 Bildern</span></label>
+        </div></fieldset>
+      <label class="feld"><span>Kameraqualität</span><select id="wKamera"><option value="720">HD, spart Leitung</option><option value="1080">Full HD</option><option value="2160">4K, wenn die Kamera es kann</option></select></label>
+      <label class="feld"><span>Mikrofon</span><select data-geraet="audioinput"></select></label>
+      <label class="feld"><span>Kamera</span><select data-geraet="videoinput"></select></label>
+      <label class="feld" id="fLaut"><span>Lautsprecher</span><select data-geraet="audiooutput"></select></label>
+      <label class="schalter"><input type="checkbox" id="wOriginal"><i></i><span><b>Originalton</b>Mikrofon ohne Filter, nur mit Kopfhörern</span></label>
+      <label class="schalter"><input type="checkbox" id="wWerte"><i></i><span><b>Messwerte zeigen</b>Auflösung, Bilder und Datenrate je Bild</span></label>
+    </div>
+  </aside>
+  <div id="ablage" hidden><p>Loslassen, um die Datei zu schicken</p></div>
+</main>
+
+<svg class="sr" aria-hidden="true"><defs>
+  <symbol id="i-mikro" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></symbol>
+  <symbol id="i-mikro-aus" viewBox="0 0 24 24"><path d="M9 9.5V11a3 3 0 0 0 4.6 2.5M15 10.5V6a3 3 0 0 0-5.7-1.3M5.5 11.5a6.5 6.5 0 0 0 10 5.5M18.5 11.5a6.4 6.4 0 0 1-.7 2.9M12 18v3M4 4l16 16"/></symbol>
+  <symbol id="i-kamera" viewBox="0 0 24 24"><rect x="3" y="6" width="12.5" height="12" rx="3"/><path d="m15.5 10.5 5.5-3v9l-5.5-3"/></symbol>
+  <symbol id="i-kamera-aus" viewBox="0 0 24 24"><path d="M9.5 6h3a3 3 0 0 1 3 3v3l5.5 3.5v-8l-5.5 3M15 17.2a3 3 0 0 1-2.5.8H6a3 3 0 0 1-3-3V9a3 3 0 0 1 2-2.8M4 4l16 16"/></symbol>
+  <symbol id="i-schirm" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2.5"/><path d="M12 13.5V8M9.5 10 12 7.5l2.5 2.5M8.5 20.5h7"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M20.5 11.5a7.5 7.5 0 0 1-11 6.6L4 19.5l1.5-4.8A7.5 7.5 0 1 1 20.5 11.5Z"/></symbol>
+  <symbol id="i-regler" viewBox="0 0 24 24"><path d="M4 8h9M19 8h1M4 16h1M11 16h9"/><circle cx="16" cy="8" r="2.5"/><circle cx="8" cy="16" r="2.5"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3A4 4 0 0 0 13 5.3l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></symbol>
+  <symbol id="i-raus" viewBox="0 0 24 24"><path d="M3 13.5c5-5 13-5 18 0l-2 2.7-3.8-1.5v-2.3a11.5 11.5 0 0 0-6.4 0v2.3L5 16.2Z"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-zu" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+  <symbol id="i-klammer" viewBox="0 0 24 24"><path d="m19.5 11.5-7.8 7.8a4.7 4.7 0 0 1-6.7-6.7l8-8a3.2 3.2 0 0 1 4.5 4.5l-7.9 7.9a1.6 1.6 0 0 1-2.3-2.3l7.2-7.2"/></symbol>
+  <symbol id="i-senden" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></symbol>
+  <symbol id="i-gross" viewBox="0 0 24 24"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></symbol>
+  <symbol id="i-lupe" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5M11 8.5v5M8.5 11h5"/></symbol>
+</defs></svg>
+<script type="module" src="raum.js?v=1"></script>
+</body>
+</html>
