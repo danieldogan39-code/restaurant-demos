@@ -14,7 +14,7 @@
 <link rel="apple-touch-icon" href="icon-512.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preload" href="outfit.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="raum.css?v=3">
+<link rel="stylesheet" href="raum.css?v=4">
 </head>
 <body data-ansicht="vorraum">
 
@@ -89,8 +89,8 @@
     <div class="regler">
       <fieldset><legend>Bildschirm teilen</legend>
         <div class="wahl" id="wModus">
-          <label><input type="radio" name="modus" value="scharf"><span><b>Scharf</b>Text, Code und Design in voller Auflösung</span></label>
-          <label><input type="radio" name="modus" value="fluessig"><span><b>Flüssig</b>Videos und Animationen mit bis zu 60 Bildern</span></label>
+          <label><input type="radio" name="modus" value="scharf"><span><b>Scharf</b>Bei knapper Leitung bleibt die Auflösung</span></label>
+          <label><input type="radio" name="modus" value="fluessig"><span><b>Flüssig</b>Bei knapper Leitung bleiben die 60 Bilder</span></label>
         </div></fieldset>
       <label class="feld"><span>Kameraqualität</span><select id="wKamera"><option value="720">HD, spart Leitung</option><option value="1080">Full HD</option><option value="2160">4K, wenn die Kamera es kann</option></select></label>
       <label class="feld"><span>Mikrofon</span><select data-geraet="audioinput"></select></label>
@@ -100,8 +100,10 @@
       </div>
       <label class="feld"><span>Kamera</span><select data-geraet="videoinput"></select></label>
       <label class="feld" id="fLaut"><span>Lautsprecher</span><select data-geraet="audiooutput"></select></label>
+      <label class="schalter"><input type="checkbox" id="wSechzig"><i></i><span><b>Kamera mit 60 Bildern</b>Ausschalten, wenn dein Bild zu dunkel ist</span></label>
       <label class="schalter"><input type="checkbox" id="wOriginal"><i></i><span><b>Originalton</b>Mikrofon ohne Filter, nur mit Kopfhörern</span></label>
       <label class="schalter"><input type="checkbox" id="wWerte"><i></i><span><b>Messwerte zeigen</b>Auflösung, Bilder und Datenrate je Bild</span></label>
+      <p id="leitung"></p>
     </div>
   </aside>
   <div id="ablage" hidden><p>Loslassen, um die Datei zu schicken</p></div>
@@ -124,6 +126,6 @@
   <symbol id="i-gross" viewBox="0 0 24 24"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></symbol>
   <symbol id="i-lupe" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5M11 8.5v5M8.5 11h5"/></symbol>
 </defs></svg>
-<script type="module" src="raum.js?v=2"></script>
+<script type="module" src="raum.js?v=3"></script>
 </body>
 </html>

@@ -200,3 +200,5 @@ legend { padding: 0; margin-bottom: 8px; }
   .mit-seite .taste span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   .mit-seite .aussteuerung { top: 40px; }
 }
+#leitung { font-size: .9rem; color: var(--steel); font-variant-numeric: tabular-nums; }
+#leitung:empty { display: none; }

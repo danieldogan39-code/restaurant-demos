@@ -1,5 +1,5 @@
-import { Vermittlung } from './signal.js?v=2';
-import { Verbindung } from './verbindung.js?v=2';
+import { Vermittlung } from './signal.js?v=3';
+import { Verbindung, starkerRechner, stufenZurueck } from './verbindung.js?v=3';
 
 const $ = id => document.getElementById(id), $$ = s => [...document.querySelectorAll(s)];
 const HOECHSTENS = 6;
@@ -28,7 +28,7 @@ const link = () => location.origin + location.pathname + '#' + geheimnis;
 const ICH = Array.from(crypto.getRandomValues(new Uint8Array(8)), b => b.toString(16).padStart(2, '0')).join('');
 const S = {
   drin: false, name: gemerkt('name', ''), mikroAn: gemerkt('mikroAn', true), kameraAn: gemerkt('kameraAn', true),
-  modus: gemerkt('modus', 'scharf'), kameraQ: String(gemerkt('kameraQ', 1080)), original: gemerkt('original', false), werte: gemerkt('werte', false),
+  modus: gemerkt('modus', 'scharf'), kameraQ: String(gemerkt('kameraQ', 1080)), original: gemerkt('original', false), sechzig: gemerkt('sechzig', true), werte: gemerkt('werte', false),
   geraet: gemerkt('geraet', {}), mikro: null, kamera: null, schirm: null, schirmTon: null,
 };
 const leute = new Map(); // id -> { id, name, stand, v, kacheln, zuletzt }
@@ -47,7 +47,7 @@ const tonWunsch = () => ({
 });
 const bildWunsch = () => {
   const h = Number(S.kameraQ);
-  return { ...(S.geraet.videoinput ? { deviceId: { ideal: S.geraet.videoinput } } : { facingMode: 'user' }), width: { ideal: h * 16 / 9 }, height: { ideal: h }, frameRate: { ideal: 30 } };
+  return { ...(S.geraet.videoinput ? { deviceId: { ideal: S.geraet.videoinput } } : { facingMode: 'user' }), width: { ideal: h * 16 / 9 }, height: { ideal: h }, frameRate: { ideal: S.sechzig ? 60 : 30 } };
 };
 /* In-App-Fenster (Claude, Instagram, Facebook …) geben Mikrofon und Kamera oft grundsätzlich nicht frei */
 const IN_APP = /\bClaude\/|Electron\/|FBAN|FBAV|Instagram|; wv\)/.test(navigator.userAgent);
@@ -184,9 +184,10 @@ function testBauen(kasten) {
 $$('[data-miktest]').forEach(testBauen);
 
 /* ---------- Bildschirm teilen ---------- */
+const schirmBilder = () => starkerRechner || S.modus === 'fluessig' ? 60 : 30;
 async function schirmStarten() {
   if (!navigator.mediaDevices?.getDisplayMedia) return melden('Auf diesem Gerät lässt sich der Bildschirm nicht teilen. Am Computer geht es.');
-  const bilder = S.modus === 'fluessig' ? 60 : 30;
+  const bilder = schirmBilder();
   let st;
   const ton = { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: { ideal: 2 }, sampleRate: { ideal: 48000 }, restrictOwnAudio: true };
   try {
@@ -204,7 +205,7 @@ async function schirmStarten() {
   if (S.schirmTon) S.schirmTon.contentHint = 'music';
   verteilen();
 }
-function schirmArt() { if (S.schirm) { S.schirm.contentHint = S.modus === 'scharf' ? 'detail' : 'motion'; S.schirm.applyConstraints({ width: { max: 3840 }, height: { max: 2400 }, frameRate: { ideal: S.modus === 'scharf' ? 30 : 60, max: 60 } }).catch(() => {}); } }
+function schirmArt() { if (S.schirm) { S.schirm.contentHint = S.modus === 'scharf' ? 'detail' : 'motion'; S.schirm.applyConstraints({ width: { max: 3840 }, height: { max: 2400 }, frameRate: { ideal: schirmBilder(), max: 60 } }).catch(() => {}); } }
 function schirmWeg() { for (const k of ['schirm', 'schirmTon']) { if (S[k]) { S[k].onended = null; S[k].stop(); S[k] = null; } } }
 
 /* ---------- Verteilen: Spuren und Zustand an alle ---------- */
@@ -273,6 +274,7 @@ async function nachricht(m) {
   if (m.art === 'angebot') await p.v.angebot(d);
   else if (m.art === 'antwort') await p.v.antwort(d);
   else if (m.art === 'ice') await p.v.ice(d);
+  else if (m.art === 'neustart' && p.v.leitet && d.ganz) p.v.neu();
   else if (m.art === 'neustart' && p.v.leitet && (!p.v.steht || Date.now() - p.v.seit > 8000)) { if (p.v.steht) p.v.anbieten({ iceRestart: true }); else p.v.retten(); }
 }
 /* Beim Neuladen bleibt der Platz gleich, ein zweiter Tab bekommt einen eigenen */
@@ -456,8 +458,9 @@ function werteZeigen() {
     for (const a of ['kamera', 'schirm']) { const e = p.kacheln[a]?.querySelector('.werte'); if (e) { e.textContent = p.stand[a] ? werteText(w['rein_' + a], wie) : ''; e.hidden = !e.textContent; } }
     const z = p.kacheln.kamera?.querySelector('.zustand'); if (z) z.textContent = zustandText(p);
   });
-  const erster = [...leute.values()].find(p => p.v.steht);
-  for (const a of ['kamera', 'schirm']) { const e = eigene[a]?.querySelector('.werte'); if (e) { e.textContent = erster ? werteText(erster.v.werte['raus_' + a]) : ''; e.hidden = !e.textContent; } }
+  const erster = [...leute.values()].find(p => p.v.steht), l = erster?.v.werte.leitung;
+  $('leitung').textContent = l ? `Leitung zu ${erster.stand.name}: ${erster.v.werte.knapp ? 'am Limit bei ' : 'mindestens '}${zahl(Math.min(l, 95))} Mbit/s, ${erster.v.werte.ms} ms` : '';
+  for (const a of ['kamera', 'schirm']) { const e = eigene[a]?.querySelector('.werte'); if (e) { e.textContent = erster ? werteText(erster.v.werte['raus_' + a], { bandwidth: ', Leitung am Limit', cpu: ', Rechner am Limit' }[erster.v.werte['raus_' + a]?.grund]) : ''; e.hidden = !e.textContent; } }
 }
 
 /* ---------- Chat und Dateien ---------- */
@@ -478,6 +481,7 @@ function mitLinks(b, text) {
 function kanal(p, m) {
   if (m.t === 'stand') { p.stand = standLesen(m); zeichnen(); }
   else if (m.t === 'text' && typeof m.text === 'string') { mitLinks(eintrag(p.stand.name), m.text.slice(0, 4000)); if (!$('chat').classList.contains('offen')) melden(`${p.stand.name}: ${m.text.slice(0, 80)}`); }
+  else if (m.t === 'zuviel' && (m.art === 'kamera' || m.art === 'schirm')) p.v.leichter(m.art);
   else if (m.t === 'tschuess') personWeg(p.id);
 }
 const groesse = b => b > 1e9 ? zahl(b / 1e9) + ' GB' : b > 1e6 ? zahl(b / 1e6) + ' MB' : Math.max(1, Math.round(b / 1e3)) + ' KB';
@@ -551,8 +555,9 @@ function linkSetzen() {
   $('perWhatsapp').href = 'https://wa.me/?text=' + encodeURIComponent(t); $('perMail').href = 'mailto:?subject=' + encodeURIComponent('Medialyte Raum') + '&body=' + encodeURIComponent(t);
 }
 $('beitritt').onsubmit = e => { e.preventDefault(); S.name = $('name').value.trim(); if (!S.name) return $('name').focus(); merken('name', S.name); betreten(); };
-$('wModus').onchange = e => { S.modus = e.target.value; merken('modus', S.modus); schirmArt(); leute.forEach(p => { p.v.stufe.schirm = 0; p.v.grenzen(); }); };
+$('wModus').onchange = e => { S.modus = e.target.value; merken('modus', S.modus); schirmArt(); stufenZurueck('schirm'); leute.forEach(p => { p.v.stufe.schirm = 0; p.v.grenzen(); }); };
 $('wKamera').onchange = async e => { S.kameraQ = e.target.value; merken('kameraQ', Number(S.kameraQ)); if (S.kameraAn) await geraetHolen('kamera'); verteilen(); };
+$('wSechzig').onchange = async e => { S.sechzig = e.target.checked; merken('sechzig', S.sechzig); if (S.kameraAn) await geraetHolen('kamera'); verteilen(); };
 $('wOriginal').onchange = async e => { S.original = e.target.checked; merken('original', S.original); if (S.mikro) await geraetHolen('mikro'); verteilen(); };
 $('wWerte').onchange = e => { S.werte = e.target.checked; merken('werte', S.werte); document.body.classList.toggle('mit-werten', S.werte); };
 addEventListener('keydown', e => {
@@ -564,7 +569,7 @@ addEventListener('keydown', e => {
 });
 
 /* ---------- Los ---------- */
-$('name').value = S.name; $('wKamera').value = S.kameraQ; $('wOriginal').checked = S.original; $('wWerte').checked = S.werte;
+$('name').value = S.name; $('wKamera').value = S.kameraQ; $('wOriginal').checked = S.original; $('wSechzig').checked = S.sechzig; $('wWerte').checked = S.werte;
 document.body.classList.toggle('mit-werten', S.werte);
 document.querySelector(`input[name="modus"][value="${S.modus}"]`).checked = true;
 if (!navigator.mediaDevices?.getDisplayMedia) $('bSchirm').hidden = true;
