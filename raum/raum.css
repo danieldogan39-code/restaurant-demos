@@ -63,7 +63,7 @@ select { appearance: none; padding-right: 36px; background-image: url("data:imag
 .link-zeile > * { flex: 1; white-space: nowrap; }
 
 /* ---------- Raum ---------- */
-#raum { position: fixed; inset: 0; overflow: hidden; }
+#raum { position: fixed; inset: 0; overflow: hidden; overflow: clip; }
 #buehne { position: absolute; inset: 10px 10px var(--leiste); transition: right .45s var(--ease); }
 .mit-seite #buehne { right: calc(var(--seite) + 20px); }
 .kachel { position: absolute; overflow: hidden; border-radius: 16px; background: var(--panel); box-shadow: 0 0 0 0 var(--ok); transition: box-shadow .18s; cursor: pointer; transform-origin: 0 0; }
